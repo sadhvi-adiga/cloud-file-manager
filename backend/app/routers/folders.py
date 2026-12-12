@@ -3,30 +3,38 @@ from sqlalchemy import select, delete
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.dependencies import get_current_user
 from app.models import Folder, User
-from app.schemas.folder import FolderCreate, FolderUpdate, FolderResponse
+from app.schemas.folder import (
+    FolderCreate,
+    FolderUpdate,
+    FolderResponse
+)
 
 
 router = APIRouter(prefix="/folders", tags=["Folders"])
 
 
 @router.post("/", response_model=FolderResponse, status_code=201)
-def create_folder(data: FolderCreate, db: Session = Depends(get_db)):
-    owner = db.get(User, data.owner_id)
-
-    if not owner:
-        raise HTTPException(status_code=404, detail="Owner not found")
-
+def create_folder(
+    data: FolderCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     if data.parent_id is not None:
         parent = db.get(Folder, data.parent_id)
 
-        if not parent or parent.owner_id != data.owner_id:
+        if not parent or parent.owner_id != current_user.id:
             raise HTTPException(
                 status_code=404,
-                detail="Parent folder not found for this owner"
+                detail="Parent folder not found"
             )
 
-    folder = Folder(**data.model_dump())
+    folder = Folder(
+        name=data.name,
+        owner_id=current_user.id,
+        parent_id=data.parent_id
+    )
 
     db.add(folder)
     db.commit()
@@ -37,19 +45,23 @@ def create_folder(data: FolderCreate, db: Session = Depends(get_db)):
 
 @router.get("/", response_model=list[FolderResponse])
 def get_folders(
-    owner_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     return db.scalars(
-        select(Folder).where(Folder.owner_id == owner_id)
+        select(Folder).where(Folder.owner_id == current_user.id)
     ).all()
 
 
 @router.get("/{folder_id}", response_model=FolderResponse)
-def get_folder(folder_id: int, db: Session = Depends(get_db)):
+def get_folder(
+    folder_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     folder = db.get(Folder, folder_id)
 
-    if not folder:
+    if not folder or folder.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Folder not found")
 
     return folder
@@ -59,11 +71,12 @@ def get_folder(folder_id: int, db: Session = Depends(get_db)):
 def update_folder(
     folder_id: int,
     data: FolderUpdate,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     folder = db.get(Folder, folder_id)
 
-    if not folder:
+    if not folder or folder.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Folder not found")
 
     updates = data.model_dump(exclude_unset=True)
@@ -71,11 +84,8 @@ def update_folder(
     if "parent_id" in updates and updates["parent_id"] is not None:
         parent = db.get(Folder, updates["parent_id"])
 
-        if not parent or parent.owner_id != folder.owner_id:
-            raise HTTPException(
-                status_code=404,
-                detail="Parent folder not found for this owner"
-            )
+        if not parent or parent.owner_id != current_user.id:
+            raise HTTPException(status_code=404, detail="Parent folder not found")
 
         if parent.id == folder.id:
             raise HTTPException(
@@ -93,10 +103,14 @@ def update_folder(
 
 
 @router.delete("/{folder_id}", status_code=204)
-def delete_folder(folder_id: int, db: Session = Depends(get_db)):
+def delete_folder(
+    folder_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     folder = db.get(Folder, folder_id)
 
-    if not folder:
+    if not folder or folder.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Folder not found")
 
     db.execute(delete(Folder).where(Folder.id == folder_id))

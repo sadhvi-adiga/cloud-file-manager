@@ -6,13 +6,11 @@ from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from app.database import Base, engine
 from app import models
-from app.routers import users, folders, files
-
+from app.routers import auth, users, folders, files
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
     yield
 app = FastAPI(
     title="Cloud File Manager API",
@@ -24,6 +22,7 @@ app = FastAPI(
 app.include_router(users.router)
 app.include_router(folders.router)
 app.include_router(files.router)
+app.include_router(auth.router)
 
 
 @app.get("/")

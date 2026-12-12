@@ -1,9 +1,11 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class UserCreate(BaseModel):
     email: str
+    password: str = Field(min_length=8)
     full_name: str | None = None
 
 

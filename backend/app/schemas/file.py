@@ -7,7 +7,6 @@ class FileCreate(BaseModel):
     storage_key: str
     content_type: str | None = None
     size_bytes: int = Field(ge=0)
-    owner_id: int
     folder_id: int | None = None
 
 

@@ -4,7 +4,6 @@ from pydantic import BaseModel, ConfigDict
 
 class FolderCreate(BaseModel):
     name: str
-    owner_id: int
     parent_id: int | None = None
 
 
