@@ -28,3 +28,6 @@ build/
 *.tfstate.*
 *.tfvars
 *.tfplan
+
+# Uploaded user files
+storage/uploads/

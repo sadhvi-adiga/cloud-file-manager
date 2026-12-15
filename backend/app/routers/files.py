@@ -7,6 +7,14 @@ from app.dependencies import get_current_user
 from app.models import File, Folder, User
 from app.schemas.file import FileCreate, FileUpdate, FileResponse
 
+from pathlib import Path
+
+from fastapi import UploadFile, File as UploadFileField
+from fastapi import status
+from app.services.storage import (save_upload, UploadTooLargeError, delete_stored_file)
+from fastapi.responses import FileResponse as FastAPIFileResponse
+
+from app.services.storage import get_file_path
 
 router = APIRouter(prefix="/files", tags=["Files"])
 
@@ -50,6 +58,110 @@ def get_files(
     return db.scalars(
         select(File).where(File.owner_id == current_user.id)
     ).all()
+
+
+
+@router.post("/upload", response_model=FileResponse, status_code=201)
+async def upload_file(
+    uploaded_file: UploadFile = UploadFileField(...),
+    folder_id: int | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if folder_id is not None:
+        folder = db.get(Folder, folder_id)
+
+        if not folder or folder.owner_id != current_user.id:
+            raise HTTPException(
+                status_code=404,
+                detail="Folder not found"
+            )
+
+    original_filename = Path(
+        uploaded_file.filename or "uploaded_file"
+    ).name
+
+    if not original_filename:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid filename"
+        )
+
+    storage_key = None
+
+    try:
+        storage_key, file_size = await save_upload(
+            uploaded_file,
+            current_user.id
+        )
+
+        file_record = File(
+            name=original_filename,
+            storage_key=storage_key,
+            content_type=uploaded_file.content_type,
+            size_bytes=file_size,
+            owner_id=current_user.id,
+            folder_id=folder_id
+        )
+
+        db.add(file_record)
+        db.commit()
+        db.refresh(file_record)
+
+        return file_record
+
+    except UploadTooLargeError as exc:
+        raise HTTPException(
+            status_code=413,
+            detail=str(exc)
+        )
+
+    except Exception:
+        db.rollback()
+
+        if storage_key is not None:
+            try:
+                delete_stored_file(storage_key)
+            except OSError:
+                pass
+
+        raise HTTPException(
+            status_code=500,
+            detail="File upload failed"
+        )
+
+    finally:
+        await uploaded_file.close()
+
+
+@router.get("/{file_id}/download")
+def download_file(
+    file_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    file_record = db.get(File, file_id)
+
+    if not file_record or file_record.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=404,
+            detail="File not found"
+        )
+
+    try:
+        file_path = get_file_path(file_record.storage_key)
+
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Stored file not found"
+        )
+
+    return FastAPIFileResponse(
+        path=file_path,
+        filename=file_record.name,
+        media_type=file_record.content_type or "application/octet-stream"
+    )
 
 
 @router.get("/{file_id}", response_model=FileResponse)
@@ -104,7 +216,21 @@ def delete_file(
     file_record = db.get(File, file_id)
 
     if not file_record or file_record.owner_id != current_user.id:
-        raise HTTPException(status_code=404, detail="File not found")
+        raise HTTPException(
+            status_code=404,
+            detail="File not found"
+        )
 
-    db.execute(delete(File).where(File.id == file_id))
+    storage_key = file_record.storage_key
+
+    db.delete(file_record)
     db.commit()
+
+    try:
+        delete_stored_file(storage_key)
+
+    except OSError:
+        raise HTTPException(
+            status_code=500,
+            detail="Metadata deleted, but physical file cleanup failed"
+        )
