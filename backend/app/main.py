@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from app.database import Base, engine
 from app import models
 from app.routers import auth, users, folders, files
+from fastapi.middleware.cors import CORSMiddleware
 
 
 @asynccontextmanager
@@ -46,3 +47,14 @@ def database_health(db: Session = Depends(get_db)):
         "database": "connected",
         "result": result
     }
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)

@@ -31,3 +31,8 @@ build/
 
 # Uploaded user files
 storage/uploads/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
