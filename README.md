@@ -76,3 +76,27 @@ docker compose down
 ```
 
 Docker named volumes preserve PostgreSQL data and uploaded files when containers are stopped and removed. Avoid `docker compose down -v` unless you intentionally want to delete that persistent data.
+
+## Continuous Integration
+
+The project uses GitHub Actions for automated Continuous Integration.
+
+The CI workflow is triggered by:
+- Pushes to the `main` branch
+- Pull Requests targeting `main`
+- Manual workflow execution
+
+### Automated checks
+
+| Job | Validation |
+|---|---|
+| Backend Tests | Python dependency installation, compilation and pytest |
+| Frontend Build | npm dependency installation and React production build |
+| Docker Image Build | Backend and frontend Docker image builds |
+| Compose Validation | Docker Compose configuration validation |
+
+### Workflow location
+
+`.github/workflows/ci.yaml`
+
+The CI workflow validates changes but does not publish container images or deploy the application.
