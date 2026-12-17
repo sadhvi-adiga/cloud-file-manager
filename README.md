@@ -100,3 +100,47 @@ The CI workflow is triggered by:
 `.github/workflows/ci.yaml`
 
 The CI workflow validates changes but does not publish container images or deploy the application.
+
+## Docker Image Registry
+
+The project uses GitHub Container Registry (GHCR) to store and distribute Docker images.
+
+### Published images
+
+**Backend**
+
+```text
+ghcr.io/sadhvi-adiga/cloud-file-manager-backend:latest
+```
+
+**Frontend**
+
+```text
+ghcr.io/sadhvi-adiga/cloud-file-manager-frontend:latest
+```
+
+### Pull images
+
+```bash
+docker pull ghcr.io/sadhvi-adiga/cloud-file-manager-backend:latest
+
+docker pull ghcr.io/sadhvi-adiga/cloud-file-manager-frontend:latest
+```
+
+### Image publishing
+
+GitHub Actions automatically builds and publishes both images when changes are pushed to the `main` branch, after the required CI validation jobs pass.
+
+Pull Requests validate the image builds but do not publish images.
+
+### Image tags
+
+- `latest`: latest image published from the default branch.
+- `main`: image built from the main branch.
+- `sha-*`: image associated with a specific commit.
+
+### Registry
+
+GitHub Container Registry: https://ghcr.io
+
+Repository: https://github.com/sadhvi-adiga/cloud-file-manager
