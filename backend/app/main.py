@@ -59,3 +59,5 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Milestone 12: GHCR image publishing verification.
