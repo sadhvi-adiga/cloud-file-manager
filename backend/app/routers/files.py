@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, delete
 from sqlalchemy.orm import Session
+import logging
 
+logger = logging.getLogger(__name__)
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import File, Folder, User
@@ -11,10 +13,15 @@ from pathlib import Path
 
 from fastapi import UploadFile, File as UploadFileField
 from fastapi import status
-from app.services.storage import (save_upload, UploadTooLargeError, delete_stored_file)
+from app.services.storage import (
+    save_upload,
+    get_file_path,
+    delete_stored_file,
+)
+from app.services.storage_errors import UploadTooLargeError
 from fastapi.responses import FileResponse as FastAPIFileResponse
 
-from app.services.storage import get_file_path
+
 
 router = APIRouter(prefix="/files", tags=["Files"])
 
@@ -119,16 +126,21 @@ async def upload_file(
     except Exception:
         db.rollback()
 
+        logger.exception("File upload failed")
+
         if storage_key is not None:
             try:
                 delete_stored_file(storage_key)
-            except OSError:
-                pass
+            except Exception:
+                logger.exception(
+                    "Failed to clean up uploaded object: %s",
+                    storage_key,
+                )
 
         raise HTTPException(
             status_code=500,
-            detail="File upload failed"
-        )
+            detail="File upload failed",
+            )
 
     finally:
         await uploaded_file.close()

@@ -21,5 +21,14 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
+    storage_backend: str = "local"
+
+    s3_bucket_name: str | None = None
+    s3_region: str = "ap-south-1"
+    s3_endpoint_url: str | None = None
+
+    aws_access_key_id: str | None = None
+    aws_secret_access_key: str | None = None
+
 
 settings = Settings()

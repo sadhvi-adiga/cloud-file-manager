@@ -1,100 +1,42 @@
 
-from pathlib import Path
-from uuid import uuid4
-
-from fastapi import UploadFile
-
 from app.config import settings
 
-
-BACKEND_DIR = Path(__file__).resolve().parents[2]
-
-# Step 8.1 configured this as "../storage/uploads".
-# Resolve it relative to the backend directory so it works
-# regardless of whether Uvicorn is started from the root or backend.
-STORAGE_ROOT = (BACKEND_DIR / settings.storage_dir).resolve()
+from app.services import local_storage, s3_storage
 
 
-class UploadTooLargeError(Exception):
-    pass
+def _get_storage_backend():
+    backend = settings.storage_backend.lower()
+
+    if backend == "local":
+        return local_storage
+
+    if backend == "s3":
+        return s3_storage
+
+    raise ValueError(
+        f"Unsupported storage backend: {settings.storage_backend}"
+    )
 
 
-def get_storage_path(storage_key: str) -> Path:
-    """
-    Resolve a storage key to a local path.
-    Prevent paths from escaping the storage directory.
-    """
-    root = STORAGE_ROOT.resolve()
-    file_path = (root / storage_key).resolve()
+async def save_upload(upload, owner_id: int):
+    storage = _get_storage_backend()
 
-    if not file_path.is_relative_to(root):
-        raise ValueError("Invalid storage key")
-
-    return file_path
+    return await storage.save_upload(upload, owner_id)
 
 
-async def save_upload(
-    upload: UploadFile,
-    owner_id: int
-) -> tuple[str, int]:
-    """
-    Save an uploaded file to local storage.
+def get_file_path(storage_key: str):
+    storage = _get_storage_backend()
 
-    Returns:
-        storage_key, file_size
-    """
-    max_size_bytes = settings.max_upload_size_mb * 1024 * 1024
+    if storage is local_storage:
+        return storage.get_file_path(storage_key)
 
-    storage_key = f"{owner_id}/{uuid4().hex}"
-    destination = get_storage_path(storage_key)
-
-    destination.parent.mkdir(parents=True, exist_ok=True)
-
-    total_size = 0
-
-    try:
-        with destination.open("wb") as destination_file:
-            while True:
-                chunk = await upload.read(1024 * 1024)
-
-                if not chunk:
-                    break
-
-                total_size += len(chunk)
-
-                if total_size > max_size_bytes:
-                    raise UploadTooLargeError(
-                        f"Maximum upload size is "
-                        f"{settings.max_upload_size_mb} MB"
-                    )
-
-                destination_file.write(chunk)
-
-    except Exception:
-        if destination.exists():
-            destination.unlink()
-        raise
-
-    return storage_key, total_size
+    return storage.download_from_s3(storage_key)
 
 
-def get_file_path(storage_key: str) -> Path:
-    """
-    Return the path of an existing stored file.
-    """
-    file_path = get_storage_path(storage_key)
+def delete_stored_file(storage_key: str):
+    storage = _get_storage_backend()
 
-    if not file_path.is_file():
-        raise FileNotFoundError("Stored file not found")
+    if storage is local_storage:
+        return storage.delete_stored_file(storage_key)
 
-    return file_path
-
-
-def delete_stored_file(storage_key: str) -> None:
-    """
-    Delete a file from local storage.
-    """
-    file_path = get_storage_path(storage_key)
-
-    if file_path.exists():
-        file_path.unlink()
+    return storage.delete_from_s3(storage_key)

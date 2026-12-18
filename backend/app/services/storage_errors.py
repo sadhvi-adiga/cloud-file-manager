@@ -1,0 +1,2 @@
+class UploadTooLargeError(Exception):
+    pass

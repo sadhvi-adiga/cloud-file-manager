@@ -24,7 +24,12 @@ def create_bucket():
         print(f"Bucket already exists: {bucket_name}")
         return
 
-    client.create_bucket(Bucket=bucket_name)
+    client.create_bucket(
+    Bucket=bucket_name,
+    CreateBucketConfiguration={
+        "LocationConstraint": settings.s3_region
+    }
+    )
 
     print(f"Created bucket: {bucket_name}")
 

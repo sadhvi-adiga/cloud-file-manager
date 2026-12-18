@@ -144,3 +144,56 @@ Pull Requests validate the image builds but do not publish images.
 GitHub Container Registry: https://ghcr.io
 
 Repository: https://github.com/sadhvi-adiga/cloud-file-manager
+
+
+## Object Storage — Amazon S3
+
+The application supports two storage backends:
+
+- Local filesystem storage
+- S3-compatible object storage
+
+The backend uses Boto3 to communicate with Amazon S3.
+
+### Local S3 development
+
+Floci is used as a local AWS emulator to test S3 operations without provisioning AWS resources.
+
+The emulator runs through Docker Compose on port `4566`.
+
+### Storage configuration
+
+| Variable | Purpose |
+|---|---|
+| `STORAGE_BACKEND` | Selects `local` or `s3` |
+| `S3_BUCKET_NAME` | S3 bucket name |
+| `S3_REGION` | S3 region |
+| `S3_ENDPOINT_URL` | Local emulator endpoint; empty for real AWS |
+
+### Start the local S3 emulator
+
+```bash
+docker compose up -d floci
+```
+
+### Create the bucket
+
+```bash
+docker compose exec backend python -m app.scripts.create_s3_bucket
+```
+
+### Storage operations
+
+The backend supports:
+
+- Uploading files to S3
+- Downloading files from S3
+- Deleting S3 objects
+- User-level file authorization
+- Configurable local or S3 storage
+
+### Security
+
+S3 objects remain private. File access is controlled by the FastAPI backend and its authentication and authorization checks.
+
+AWS credentials are not committed to the repository. Real AWS access is intended to use IAM roles rather than permanent credentials embedded in the application.
