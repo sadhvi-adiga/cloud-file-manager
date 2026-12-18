@@ -8,6 +8,7 @@ from app.database import Base, engine
 from app import models
 from app.routers import auth, users, folders, files
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 
 
 @asynccontextmanager
@@ -19,6 +20,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan
 )
+Instrumentator().instrument(app).expose(app)
 
 app.include_router(users.router)
 app.include_router(folders.router)

@@ -255,3 +255,57 @@ The existing S3 bucket created during local development is imported into Terrafo
 This infrastructure configuration targets local Floci. It does not provision actual AWS resources or incur AWS service charges.
 
 Terraform state files are excluded from Git.
+
+
+
+## Monitoring and Observability
+
+The local deployment includes Prometheus and Grafana.
+
+### Monitoring services
+
+| Service | URL |
+|---|---|
+| Prometheus | http://localhost:9090 |
+| Grafana | http://localhost:3000 |
+
+Prometheus collects FastAPI request metrics from `/metrics`.
+
+Grafana displays the application monitoring dashboard.
+
+Docker provides container health information, resource usage and service logs.
+
+## Security
+
+- Application services are bound to localhost for local development.
+- Secrets are stored in ignored environment files.
+- S3-compatible objects remain private.
+- Backend authentication and ownership checks protect file operations.
+- Nginx applies basic security response headers.
+
+## Documentation
+
+- [System Architecture](docs/architecture.md)
+- [Deployment and Troubleshooting Runbook](docs/runbook.md)
+
+## Local Deployment
+
+Start all services:
+
+```bash
+docker compose up -d
+```
+
+Check service status:
+
+```bash
+docker compose ps
+```
+
+Stop services while preserving named volumes:
+
+```bash
+docker compose down
+```
+
+The project demonstration runs locally using Docker Compose and Floci. It does not provision actual AWS infrastructure or require paid AWS services.

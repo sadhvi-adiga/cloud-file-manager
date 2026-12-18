@@ -1,0 +1,12 @@
+
+apiVersion: 1
+
+providers:
+  - name: Cloud File Manager
+    orgId: 1
+    folder: Cloud File Manager
+    type: file
+    disableDeletion: true
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
