@@ -197,3 +197,61 @@ The backend supports:
 S3 objects remain private. File access is controlled by the FastAPI backend and its authentication and authorization checks.
 
 AWS credentials are not committed to the repository. Real AWS access is intended to use IAM roles rather than permanent credentials embedded in the application.
+
+
+## Infrastructure as Code — Terraform
+
+The project uses Terraform to define and manage infrastructure.
+
+### Local infrastructure environment
+
+Floci is used as a local AWS-compatible emulator. Terraform communicates with Floci through the local endpoint:
+
+```text
+http://localhost:4566
+```
+
+No real AWS resources are provisioned by this configuration.
+
+### Terraform-managed resources
+
+| Resource | Purpose |
+|---|---|
+| S3 bucket | Stores application files |
+| S3 public access block | Prevents public bucket access |
+| IAM role | Defines an application identity |
+| IAM policy | Grants least-privilege S3 permissions |
+| IAM role policy attachment | Attaches the S3 policy to the role |
+
+### Terraform directory
+
+```text
+infra/terraform/
+├── versions.tf
+├── provider.tf
+├── variables.tf
+├── main.tf
+└── outputs.tf
+```
+
+### Terraform commands
+
+Run these commands from `infra/terraform/`:
+
+```bash
+terraform init
+terraform fmt
+terraform validate
+terraform plan
+terraform apply
+terraform output
+terraform state list
+```
+
+The existing S3 bucket created during local development is imported into Terraform state rather than recreated.
+
+### Cost and deployment note
+
+This infrastructure configuration targets local Floci. It does not provision actual AWS resources or incur AWS service charges.
+
+Terraform state files are excluded from Git.
